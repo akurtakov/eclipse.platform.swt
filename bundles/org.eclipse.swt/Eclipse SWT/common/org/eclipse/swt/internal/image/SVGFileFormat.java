@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2025 Vector Informatik GmbH and others.
+ * Copyright (c) 2025, 2026 Vector Informatik GmbH and others.
  *
  * This program and the accompanying materials are made available under the terms of the Eclipse
  * Public License 2.0 which accompanies this distribution, and is available at
@@ -18,6 +18,7 @@ import java.util.*;
 
 import org.eclipse.swt.*;
 import org.eclipse.swt.graphics.*;
+import org.eclipse.swt.internal.*;
 import org.eclipse.swt.internal.DPIUtil.*;
 
 /**
@@ -25,7 +26,8 @@ import org.eclipse.swt.internal.DPIUtil.*;
  * Graphics) files.
  * <p>
  * This class detects SVG files based on their header and uses a registered
- * {@link SVGRasterizer} service to rasterize SVG content.
+ * {@link SVGRasterizer} service to rasterize SVG content, or the rasterizer
+ * of the platform if no service is registered.
  * </p>
  * <p>
  * The color resolving {@code currentColor} is global for all rasterizations,
@@ -35,7 +37,7 @@ import org.eclipse.swt.internal.DPIUtil.*;
  */
 public class SVGFileFormat extends FileFormat {
 
-	/** The instance of the registered {@link SVGRasterizer}. */
+	/** The registered {@link SVGRasterizer}, or the one of the platform. */
 	private static final SVGRasterizer RASTERIZER;
 
 	static {
@@ -46,7 +48,7 @@ public class SVGFileFormat extends FileFormat {
 		} catch (ServiceConfigurationError e) {
 			// rasterizer not in classpath or could not be instantiated
 		}
-		RASTERIZER = rasterizer;
+		RASTERIZER = rasterizer != null ? rasterizer : NativeImageLoader.svgRasterizer();
 	}
 
 	private static final RGB INITIAL_CURRENT_COLOR = readCurrentColorProperty();
