@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2000, 2019 IBM Corporation and others.
+ * Copyright (c) 2000, 2026 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -14,10 +14,12 @@
 package org.eclipse.swt.tests.junit;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.eclipse.swt.SWT;
@@ -145,6 +147,34 @@ public void test_setFocus_toChild_beforeOpen() {
 	composite.setFocus();
 	SwtTestUtil.waitShellActivate(shell::open, shell);
 	assertTrue(focusChild.isFocusControl());
+}
+
+@Test
+public void test_focusEvents_toChildAndBack() {
+	if (SwtTestUtil.isCocoa) {
+		//TODO Fix Cocoa failure.
+		if (SwtTestUtil.verbose) {
+			System.out.println("Excluded test_focusEvents_toChildAndBack(org.eclipse.swt.tests.junit.Test_org_eclipse_swt_widgets_Composite)");
+		}
+		return;
+	}
+	/* Subclass tests put their widget in composite, use a plain one that keeps the focus */
+	Composite parent = new Composite(shell, SWT.NONE);
+	parent.setBounds(0, 0, 100, 100);
+	Text focusChild = new Text(parent, SWT.NONE);
+	focusChild.setBounds(0, 0, 80, 30);
+	java.util.List<String> events = new ArrayList<>();
+	parent.addListener(SWT.FocusIn, e -> events.add("FocusIn composite"));
+	parent.addListener(SWT.FocusOut, e -> events.add("FocusOut composite"));
+	focusChild.addListener(SWT.FocusIn, e -> events.add("FocusIn child"));
+	focusChild.addListener(SWT.FocusOut, e -> events.add("FocusOut child"));
+	SwtTestUtil.openShell(shell);
+	assertTrue(parent.forceFocus());
+	events.clear();
+
+	assertTrue(focusChild.forceFocus());
+	assertTrue(parent.forceFocus());
+	assertEquals(java.util.List.of("FocusOut composite", "FocusIn child", "FocusOut child", "FocusIn composite"), events);
 }
 
 @Test

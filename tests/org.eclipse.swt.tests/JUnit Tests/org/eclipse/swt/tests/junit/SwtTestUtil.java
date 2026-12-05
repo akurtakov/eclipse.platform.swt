@@ -285,7 +285,10 @@ public static boolean isBidi() {
 public static void openShell(Shell shell) {
 	if (shell != null && !shell.getVisible()) {
 		if (isGTK) {
-			if (isGTK4() || isWayland()) {
+			if (isGTK4()) {
+				// GTK4 sends FocusIn to a shell only when the shell itself holds the focus
+				waitAllEvents(() -> shell.open(), shell, Set.of(SWT.Paint, SWT.Activate), 1000);
+			} else if (isWayland()) {
 				waitAllEvents(() -> shell.open(), shell, Set.of(SWT.Paint, SWT.Activate, SWT.FocusIn), 1000);
 			} else {
 				waitEvent(() -> shell.open(), shell, SWT.Paint, 1000);
