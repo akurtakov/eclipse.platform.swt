@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2000, 2011 IBM Corporation and others.
+ * Copyright (c) 2000, 2026 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -16,9 +16,9 @@ package org.eclipse.swt.custom;
 import java.util.*;
 
 import org.eclipse.swt.events.*;
+import org.eclipse.swt.internal.*;
 import org.eclipse.swt.widgets.*;
 
-@SuppressWarnings("removal")
 class StyledTextListener extends TypedListener {
 StyledTextListener(EventListener listener) {
 	super(listener);

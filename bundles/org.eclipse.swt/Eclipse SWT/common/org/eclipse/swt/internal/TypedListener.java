@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2000, 2024 IBM Corporation and others.
+ * Copyright (c) 2000, 2026 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -11,118 +11,54 @@
  * Contributors:
  *     IBM Corporation - initial API and implementation
  *******************************************************************************/
-package org.eclipse.swt.widgets;
+package org.eclipse.swt.internal;
 
 
 import java.util.*;
 
 import org.eclipse.swt.*;
 import org.eclipse.swt.events.*;
-import org.eclipse.swt.internal.*;
+import org.eclipse.swt.widgets.*;
 
 /**
- * Instances of this class are <em>internal SWT implementation</em>
- * objects which provide a mapping between the typed and untyped
- * listener mechanisms that SWT supports.
+ * Maps the typed listeners, like {@link SelectionListener}, to the untyped
+ * {@link Listener} mechanism.
  * <p>
- * <b>IMPORTANT:</b> This class is <em>not</em> part of the SWT
- * public API. It is marked public only so that it can be shared
- * within the packages provided by SWT. It should never be
- * referenced from application code.
+ * This class is internal to SWT. Custom widgets can use
+ * {@link Widget#addTypedListener(EventListener, int...)},
+ * {@link Widget#getTypedListeners(int, Class)} and
+ * {@link Widget#removeTypedListener(int, EventListener)}.
  * </p>
- *
- * @see Listener
- * @see <a href="https://eclipse.dev/eclipse/swt/">Sample code and further information</a>
- * @noreference This class is not intended to be referenced by clients.
- * @noextend This class is not intended to be subclassed by clients.
- * @noinstantiate This class is not intended to be instantiated by clients.
- * @deprecated This class will become 'strongly' internal. For custom widgets
- *             {@link Widget#addTypedListener(EventListener, int...)},
- *             {@link Widget#getTypedListeners(int, Class)} or
- *             {@link Widget#removeTypedListener(int, EventListener)} can
- *             probably be used instead.
  */
-@Deprecated(forRemoval = true, since = "3.129.0 (removal in 2027-03 or later)")
 public class TypedListener implements Listener {
 
 	/**
 	 * The receiver's event listener
 	 */
-	@Deprecated(forRemoval = true, since = "3.129.0 (removal in 2027-03 or later)")
-	protected EventListener eventListener;
+		protected EventListener eventListener;
 
 /**
  * Constructs a new instance of this class for the given event listener.
- * <p>
- * <b>IMPORTANT:</b> This method is <em>not</em> part of the SWT
- * public API. It is marked public only so that it can be shared
- * within the packages provided by SWT. It should never be
- * referenced from application code.
- * </p>
  *
  * @param listener the event listener to store in the receiver
- *
- * @noreference This method is not intended to be referenced by clients.
  */
-@Deprecated(forRemoval=true, since="2025-03")
-public TypedListener (@SuppressWarnings("removal") SWTEventListener listener) {
-	eventListener = listener;
-}
-
-/**
- * Constructs a new instance of this class for the given event listener.
- * <p>
- * <b>IMPORTANT:</b> This method is <em>not</em> part of the SWT
- * public API. It is marked public only so that it can be shared
- * within the packages provided by SWT. It should never be
- * referenced from application code.
- * </p>
- *
- * @param listener the event listener to store in the receiver
- *
- * @noreference This method is not intended to be referenced by clients.
- */
-
-@Deprecated(forRemoval = true, since = "3.129.0 (removal in 2027-03 or later)")
 public TypedListener (EventListener listener) {
 	eventListener = listener;
 }
 
 /**
  * Returns the receiver's event listener.
- * <p>
- * <b>IMPORTANT:</b> This method is <em>not</em> part of the SWT
- * public API. It is marked public only so that it can be shared
- * within the packages provided by SWT. It should never be
- * referenced from application code.
- * </p>
  *
  * @return the receiver's event listener
- *
- * @noreference This method is not intended to be referenced by clients.
  */
-@Deprecated(forRemoval = true, since = "3.129.0 (removal in 2027-03 or later)")
 public EventListener getEventListener () {
-	// At the moment all typed listeners implement SWTEventListener but that interface is intended to be removed in the future and then they will only implement EventListener.
-	// This method should not be called for typed listeners listeners that only implement EventListener.
-	// This is only relevant for custom typed listeners that implement EventListener directly before SWTEventListener is eventually removed.
-	// But then the new Widget.getTypedListener() method can be used.
 	return eventListener;
 }
 
 /**
  * Handles the given event.
- * <p>
- * <b>IMPORTANT:</b> This method is <em>not</em> part of the SWT
- * public API. It is marked public only so that it can be shared
- * within the packages provided by SWT. It should never be
- * referenced from application code.
- * </p>
  * @param e the event to handle
- *
- * @noreference This method is not intended to be referenced by clients.
  */
-@Deprecated(forRemoval = true, since = "3.129.0 (removal in 2027-03 or later)")
 @Override
 public void handleEvent (Event e) {
 	switch (e.type) {
