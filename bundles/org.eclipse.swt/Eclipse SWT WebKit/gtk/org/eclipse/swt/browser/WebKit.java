@@ -201,6 +201,15 @@ class WebKit extends WebBrowser {
 	/** The number of WebKit callbacks that are running, see onDispose() */
 	static int callbackDepth;
 
+	/** Releases of webViews disposed during a WebKit callback, run once no callback is running, see onDispose() */
+	static final ArrayList<Runnable> releasesAfterCallbacks = new ArrayList<> ();
+
+	/** The GLib idle source that runs releasesAfterCallbacks, 0 if none is pending */
+	static int releaseIdle;
+
+	/** Runs releasesAfterCallbacks, never freed */
+	static Callback ReleaseProc;
+
 	/** Flag indicating whether TLS errors (like self-signed certificates) are to be ignored. */
 	static final boolean ignoreTls;
 
@@ -362,12 +371,39 @@ static boolean IsInstalled () {
 		(major == MIN_VERSION[0] && minor == MIN_VERSION[1] && micro >= MIN_VERSION[2]);
 }
 
+/**
+ * Called when a WebKit callback returns. When it was the outermost one, the webViews that
+ * were disposed during callbacks are released from a GLib idle source. The callback runs
+ * inside the emission of a WebKit signal, which returns to the GLib main loop before the
+ * main loop runs the idle source, so the webViews are released right after WebKit is done
+ * with the signal. Listeners are no longer running then, so none of them can run the event
+ * loop and with it the idle source while WebKit still waits for the callback.
+ */
+static void callbackDone () {
+	callbackDepth--;
+	if (callbackDepth == 0 && !releasesAfterCallbacks.isEmpty () && releaseIdle == 0) {
+		if (ReleaseProc == null) ReleaseProc = new Callback (WebKit.class, "releaseProc", 1); //$NON-NLS-1$
+		releaseIdle = OS.g_idle_add (ReleaseProc.getAddress (), 0);
+	}
+}
+
+@SuppressWarnings("unused") // called from native
+static long releaseProc (long user_data) {
+	releaseIdle = 0;
+	// A listener of a callback that started since runs the event loop: release after that callback
+	if (callbackDepth > 0) return 0;
+	ArrayList<Runnable> releases = new ArrayList<> (releasesAfterCallbacks);
+	releasesAfterCallbacks.clear ();
+	releases.forEach (Runnable::run);
+	return 0; // G_SOURCE_REMOVE
+}
+
 static long JSDOMEventProc (long arg0, long event, long user_data) {
 	callbackDepth++;
 	try {
 		return dispatchJSDOMEventProc (arg0, event, user_data);
 	} finally {
-		callbackDepth--;
+		callbackDone ();
 	}
 }
 
@@ -486,7 +522,7 @@ static long RequestProc (long request, long user_data) {
 	try {
 		return dispatchRequestProc (request, user_data);
 	} finally {
-		callbackDepth--;
+		callbackDone ();
 	}
 }
 
@@ -543,7 +579,7 @@ static long Proc (long handle, long user_data) {
 	try {
 		return dispatchProc (handle, user_data);
 	} finally {
-		callbackDepth--;
+		callbackDone ();
 	}
 }
 
@@ -567,7 +603,7 @@ static long Proc (long handle, long arg0, long user_data) {
 	try {
 		return dispatchProc (handle, arg0, user_data);
 	} finally {
-		callbackDepth--;
+		callbackDone ();
 	}
 }
 
@@ -617,7 +653,7 @@ static long Proc (long handle, long arg0, long arg1, long user_data) {
 	try {
 		return dispatchProc (handle, arg0, arg1, user_data);
 	} finally {
-		callbackDepth--;
+		callbackDone ();
 	}
 }
 
@@ -633,7 +669,7 @@ static long Proc (long handle, long arg0, long arg1, long arg2, long user_data) 
 	try {
 		return dispatchProc (handle, arg0, arg1, arg2, user_data);
 	} finally {
-		callbackDepth--;
+		callbackDone ();
 	}
 }
 
@@ -1693,17 +1729,25 @@ void onDispose (Event e) {
 		// org.eclipse.swt.tests.junit.memoryleak.Test_Memory_Leak.test_Browser()
 		//
 		// Outside of a callback, the webView is destroyed together with its parent instead. A webView that
-		// is unparented but alive can still receive the first frame of its page, and WebKitGTK 2.54 then
-		// crashes on GTK 3 creating a GL context for a widget without a window.
+		// is alive without a window can still receive the first frame of its page, and WebKitGTK 2.54 then
+		// crashes on GTK 3 creating a GL context for it. So on GTK 3 the webView is kept in a hidden,
+		// realized window until it is destroyed.
 		if (callbackDepth > 0) {
 			OS.g_object_ref (webView);
+			long webViewTempRef = webView;
 			if(GTK.GTK4) {
 				GTK.gtk_widget_unparent(webView);
+				releasesAfterCallbacks.add(() -> OS.g_object_unref(webViewTempRef));
 			} else {
+				long window = GTK3.gtk_window_new (GTK.GTK_WINDOW_POPUP);
+				GTK.gtk_widget_realize (window);
 				GTK3.gtk_container_remove (GTK.gtk_widget_get_parent (webView), webView);
+				GTK3.gtk_container_add (window, webView);
+				releasesAfterCallbacks.add(() -> {
+					GTK3.gtk_widget_destroy (window);
+					OS.g_object_unref(webViewTempRef);
+				});
 			}
-			long webViewTempRef = webView;
-			Display.getDefault().asyncExec(() -> OS.g_object_unref(webViewTempRef));
 		}
 		webView = 0;
 	}
