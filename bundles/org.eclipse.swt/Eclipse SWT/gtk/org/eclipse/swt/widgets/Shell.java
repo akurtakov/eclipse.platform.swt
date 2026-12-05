@@ -133,6 +133,8 @@ public class Shell extends Decorations {
 	/* GTK4: whether this window got SWT.Activate without a matching SWT.Deactivate yet */
 	boolean activated;
 	long activateGesture;
+	/* GTK4: the control that got the last FocusIn in this window, see updateFocusControl() */
+	Control windowFocusControl;
 	int oldX, oldY, oldWidth, oldHeight;
 	long shapedProvider;
 	int minimumWidth, minimumHeight, maximumWidth, maximumHeight;
@@ -1013,12 +1015,17 @@ void hookEvents () {
 			GTK.gtk_event_controller_set_propagation_phase(mnemonicController, GTK.GTK_PHASE_BUBBLE);
 		}
 
-		long focusController = GTK4.gtk_event_controller_focus_new();
-		GTK4.gtk_widget_add_controller(shellHandle, focusController);
-		OS.g_signal_connect(focusController, OS.enter, display.focusProc, FOCUS_IN);
-		OS.g_signal_connect(focusController, OS.leave, display.focusProc, FOCUS_OUT);
-
 		if (popover) {
+			/*
+			 * A popover has no window that becomes active, its focus controller activates it,
+			 * see popoverFocusChanged(). The focus events come from the window it lives in,
+			 * see updateFocusControl().
+			 */
+			long focusController = GTK4.gtk_event_controller_focus_new();
+			GTK4.gtk_widget_add_controller(shellHandle, focusController);
+			OS.g_signal_connect(focusController, OS.enter, display.focusProc, FOCUS_IN);
+			OS.g_signal_connect(focusController, OS.leave, display.focusProc, FOCUS_OUT);
+
 			/*
 			 * A press inside a popover moves the keyboard focus into it, and the previous focus
 			 * control gets FocusOut before this shell is focused. Activate it first, like a click
@@ -1737,6 +1744,103 @@ long gtk_focus_in_event (long widget, long event) {
 	return 0;
 }
 
+@Override
+void gtk4_focus_window_event (long handle, long event) {
+	/* Activate comes before FocusIn, FocusOut before Deactivate */
+	if (event == SWT.FocusIn) {
+		super.gtk4_focus_window_event (handle, event);
+		updateFocusControl (true);
+	} else {
+		updateFocusControl (true);
+		super.gtk4_focus_window_event (handle, event);
+	}
+}
+
+/**
+ * GTK4: sends FocusOut and FocusIn when the control that holds the focus of the window
+ * changes, and when the window is deactivated or activated. A focus controller reports the
+ * focus entering and leaving the whole subtree of its widget, so it misses the focus moving
+ * between a control and a control inside it, and popover-backed shells share the focus of
+ * this window.
+ */
+void updateFocusControl (boolean activation) {
+	if (isDisposed ()) return;
+	long focus = GTK.gtk_window_get_focus (shellHandle);
+	/* The control keeps the focus while a menu or the list of a combo has it, as on GTK3 */
+	if (focusInPopup (focus) || focusInMenuBar (focus)) return;
+	boolean active = GTK.gtk_window_is_active (shellHandle);
+	/*
+	 * The list of a combo takes the keyboard without taking the focus of the window, which
+	 * deactivates the window on Wayland. Look for an open popup only then.
+	 */
+	if (activation && !active && popupOpen (shellHandle)) return;
+	Control control = null;
+	/*
+	 * GTK moves the focus of an inactive window too, so only the activation of the window
+	 * itself checks whether it is active. A hidden window has no focus control.
+	 */
+	if (GTK.gtk_widget_get_visible (shellHandle) && (!activation || active)) {
+		control = display.findControl (focus);
+		/* The content box and the window of a shell are not part of a control */
+		if (control instanceof Shell shell && !isAncestor (shell.handle, focus)) control = null;
+	}
+	Control oldControl = windowFocusControl;
+	if (control == oldControl) return;
+	/* Only a control that got FocusIn gets FocusOut, also when a FocusOut listener changes the focus again */
+	windowFocusControl = null;
+	if (oldControl != null && (oldControl.state & RELEASED) == 0) {
+		oldControl.gtk4_focus_leave_event (0, 0);
+		/*
+		 * A FocusOut listener may have moved the focus, or hidden, deactivated or disposed the
+		 * window: find the focus control again, unless a nested update already did.
+		 */
+		if (windowFocusControl == null) updateFocusControl (activation);
+		return;
+	}
+	if (control != null && !control.isDisposed ()) {
+		windowFocusControl = control;
+		control.gtk4_focus_enter_event (0, 0);
+	}
+}
+
+/**
+ * GTK4: whether the focus widget of the window is in a popup that is not a popover-backed
+ * Shell, i.e. a menu or the list of a combo.
+ */
+boolean focusInPopup (long focus) {
+	if (focus == 0) return false;
+	long nativeHandle = GTK4.gtk_widget_get_native (focus);
+	return nativeHandle != 0 && nativeHandle != shellHandle && !(display.getWidget (nativeHandle) instanceof Shell);
+}
+
+/**
+ * GTK4: whether a popup that takes the keyboard, a menu or the list of a combo, is open
+ * inside the given widget. The popover-backed shells and balloon tool tips do not take it.
+ */
+boolean popupOpen (long widget) {
+	if (GTK4.gtk_widget_get_native (widget) == widget && GTK.gtk_widget_get_mapped (widget)) {
+		Widget popup = display.getWidget (widget);
+		if (!(popup instanceof Shell) && !(popup instanceof ToolTip)) return true;
+	}
+	for (long child = GTK4.gtk_widget_get_first_child (widget); child != 0; child = GTK4.gtk_widget_get_next_sibling (child)) {
+		if (popupOpen (child)) return true;
+	}
+	return false;
+}
+
+/** GTK4: whether the focus widget of the window is in its menu bar. */
+boolean focusInMenuBar (long focus) {
+	return menuBar != null && isAncestor (menuBar.handle, focus);
+}
+
+/** Whether {@code ancestor} is {@code widget} or one of its GTK ancestors. */
+static boolean isAncestor (long ancestor, long widget) {
+	for (; widget != 0; widget = GTK.gtk_widget_get_parent (widget)) {
+		if (widget == ancestor) return true;
+	}
+	return false;
+}
+
 /** GTK4: whether the window's focus is inside a menu popover. */
 boolean focusInMenu () {
 	for (long focus = GTK.gtk_window_get_focus (shellHandle); focus != 0; focus = GTK.gtk_widget_get_parent (focus)) {
@@ -1788,20 +1892,20 @@ long findMnemonicShortcutController () {
 
 @Override
 void gtk4_focus_enter_event (long controller, long event) {
-	if (popover && GTK.gtk_event_controller_get_widget (controller) == shellHandle) {
+	if (controller == 0) {
+		super.gtk4_focus_enter_event (controller, event);
+	} else if (popover) {
 		popoverFocusChanged (true);
-		// The listeners may have disposed the popup
-		if (isDisposed ()) return;
 	}
-	super.gtk4_focus_enter_event (controller, event);
 }
 
 @Override
 void gtk4_focus_leave_event (long controller, long event) {
-	boolean popoverFocus = popover && GTK.gtk_event_controller_get_widget (controller) == shellHandle;
-	super.gtk4_focus_leave_event (controller, event);
-	// A FocusOut listener may have disposed the popup
-	if (popoverFocus && !isDisposed ()) popoverFocusChanged (false);
+	if (controller == 0) {
+		super.gtk4_focus_leave_event (controller, event);
+	} else if (popover) {
+		popoverFocusChanged (false);
+	}
 }
 
 /**
@@ -1842,6 +1946,7 @@ long notifyProc (long object, long arg0, long user_data) {
 		activated = true;
 		sendEvent (SWT.Activate);
 	}
+	updateFocusControl (false);
 	return 0;
 }
 
