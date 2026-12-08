@@ -14,6 +14,9 @@
  *******************************************************************************/
 package org.eclipse.swt.internal.gtk;
 
+import java.io.*;
+import java.nio.charset.*;
+import java.nio.file.*;
 import java.util.*;
 
 import org.eclipse.swt.internal.*;
@@ -80,9 +83,7 @@ public class OS extends C {
 
 	/** Initialization; load native libraries */
 	static {
-		String propertyName = "SWT_GTK4";
-		String gtk4 = getEnvironmentalVariable(propertyName);
-		if (gtk4 != null && gtk4.equals("1")) {
+		if (useGtk4()) {
 			try {
 				Library.loadLibrary("swt-pi4");
 			} catch (Throwable e) {
@@ -116,9 +117,8 @@ public class OS extends C {
 		String swt_fatal_warnings = getEnvironmentalVariable (propertyName);
 
 		if (swt_fatal_warnings != null && swt_fatal_warnings.equals("1")) {
-			String gtk4PropertyName = "SWT_GTK4";
-			String gtk4 = getEnvironmentalVariable (gtk4PropertyName);
-			if (gtk4 != null && gtk4.equals("1")) {
+			// Not GTK.GTK4: it is still false while GTK, a subclass, initializes OS
+			if (GTK.gtk_get_major_version() >= 4) {
 				System.err.println("SWT warning: SWT_FATAL_WARNINGS only available on GTK3.");
 			} else {
 				OS.swt_debug_on_fatal_warnings ();
@@ -133,6 +133,38 @@ public class OS extends C {
 			System.out.print("SWT_LIB_Gtk:"+GTK.gtk_get_major_version()+"."+GTK.gtk_get_minor_version()+"."+GTK.gtk_get_micro_version());
 			System.out.print(" (Dynamic gdbus)");
 			System.out.println("");
+		}
+	}
+
+	/**
+	 * Returns whether to load GTK 4: if SWT_GTK4 is 1, or if it is not set and
+	 * WebKitGTK is installed only for GTK 4, so that the Browser works. GNOME 52
+	 * no longer has WebKitGTK for GTK 3, for example.
+	 */
+	private static boolean useGtk4() {
+		String gtk4 = getEnvironmentalVariable("SWT_GTK4");
+		if (gtk4 != null) return gtk4.equals("1");
+		return !isLibraryInstalled("libwebkit2gtk-4.1.so.0") && !isLibraryInstalled("libwebkit2gtk-4.0.so.37")
+				&& isLibraryInstalled("libwebkitgtk-6.0.so.4");
+	}
+
+	/**
+	 * Returns whether the dynamic linker finds the shared library <code>soname</code>
+	 * in LD_LIBRARY_PATH or /etc/ld.so.cache. The library is not loaded: WebKitGTK for
+	 * GTK 3 would load GTK 3, which cannot be used together with GTK 4.
+	 */
+	private static boolean isLibraryInstalled(String soname) {
+		String libraryPath = System.getenv("LD_LIBRARY_PATH");
+		if (libraryPath != null) {
+			for (String dir : libraryPath.split(":")) {
+				if (!dir.isEmpty() && Files.exists(Path.of(dir, soname))) return true;
+			}
+		}
+		try {
+			byte[] cache = Files.readAllBytes(Path.of("/etc/ld.so.cache"));
+			return new String(cache, StandardCharsets.ISO_8859_1).contains("/" + soname + "\0");
+		} catch (IOException | InvalidPathException e) {
+			return false;
 		}
 	}
 
