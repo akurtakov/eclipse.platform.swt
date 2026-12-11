@@ -2588,15 +2588,18 @@ public Control getFocusControl () {
 		return focusControl;
 	}
 	if (activeShell == null) return null;
-	long handle = GTK.gtk_window_get_focus (activeShell.focusWindowHandle ());
-	if (handle == 0) return null;
-	do {
-		Widget widget = getWidget (handle);
-		if (widget != null && widget instanceof Control) {
-			Control control = (Control) widget;
-			return control.isEnabled () ? control : null;
-		}
-	} while ((handle = GTK.gtk_widget_get_parent (handle)) != 0);
+	Control control = findControl (GTK.gtk_window_get_focus (activeShell.focusWindowHandle ()));
+	return control != null && control.isEnabled () ? control : null;
+}
+
+/**
+ * Returns the control a GTK widget belongs to: the first of the widget and its
+ * ancestors that is registered as a control, or null.
+ */
+Control findControl (long handle) {
+	for (; handle != 0; handle = GTK.gtk_widget_get_parent (handle)) {
+		if (getWidget (handle) instanceof Control control) return control;
+	}
 	return null;
 }
 
