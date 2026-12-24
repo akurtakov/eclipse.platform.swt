@@ -712,6 +712,12 @@ public class OS extends C {
 	 * @category custom
 	 */
 	public static final native void swt_fixed_remove(long container, long widget);
+	/**
+	 * GTK4 only: sets the callback that draws every SwtFixed, 0 for none.
+	 * @param proc cast=(void *)
+	 * @category custom
+	 */
+	public static final native void swt_fixed_set_snapshot_proc(long proc);
 	public static final native void swt_set_lock_functions();
 	/** @param str cast=(const gchar *)
 	 * @category custom
@@ -1703,16 +1709,12 @@ public static final native void memmove(long dest, GTypeInfo src, int size);
  * @param size cast=(size_t)
  */
 public static final native void memmove(long dest, GdkRGBA src, long size);
-/** @param src flags=no_out */
-public static final native void memmove(long dest, GtkWidgetClass src);
 /**
  * @param dest cast=(void *)
  * @param src cast=(const void *),flags=no_out
  * @param size cast=(size_t)
  */
 public static final native void memmove(long dest, PangoAttribute src, long size);
-/** @param dest flags=no_in */
-public static final native void memmove(GtkWidgetClass dest, long src);
 /**
  * @param dest cast=(void *),flags=no_in
  * @param src cast=(const void *)

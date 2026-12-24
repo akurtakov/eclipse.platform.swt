@@ -18,18 +18,6 @@
 
 #include "os.h"
 
-#ifndef NO_GObjectClass
-void cacheGObjectClassFields(JNIEnv *env, jobject lpObject);
-GObjectClass *getGObjectClassFields(JNIEnv *env, jobject lpObject, GObjectClass *lpStruct);
-void setGObjectClassFields(JNIEnv *env, jobject lpObject, GObjectClass *lpStruct);
-#define GObjectClass_sizeof() sizeof(GObjectClass)
-#else
-#define cacheGObjectClassFields(a,b)
-#define getGObjectClassFields(a,b,c) NULL
-#define setGObjectClassFields(a,b,c)
-#define GObjectClass_sizeof() 0
-#endif
-
 #ifndef NO_GTypeInfo
 void cacheGTypeInfoFields(JNIEnv *env, jobject lpObject);
 GTypeInfo *getGTypeInfoFields(JNIEnv *env, jobject lpObject, GTypeInfo *lpStruct);
@@ -124,18 +112,6 @@ void setGtkRequisitionFields(JNIEnv *env, jobject lpObject, GtkRequisition *lpSt
 #define getGtkRequisitionFields(a,b,c) NULL
 #define setGtkRequisitionFields(a,b,c)
 #define GtkRequisition_sizeof() 0
-#endif
-
-#ifndef NO_GtkWidgetClass
-void cacheGtkWidgetClassFields(JNIEnv *env, jobject lpObject);
-GtkWidgetClass *getGtkWidgetClassFields(JNIEnv *env, jobject lpObject, GtkWidgetClass *lpStruct);
-void setGtkWidgetClassFields(JNIEnv *env, jobject lpObject, GtkWidgetClass *lpStruct);
-#define GtkWidgetClass_sizeof() sizeof(GtkWidgetClass)
-#else
-#define cacheGtkWidgetClassFields(a,b)
-#define getGtkWidgetClassFields(a,b,c) NULL
-#define setGtkWidgetClassFields(a,b,c)
-#define GtkWidgetClass_sizeof() 0
 #endif
 
 #ifndef NO_PangoAttrColor

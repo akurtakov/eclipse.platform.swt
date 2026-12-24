@@ -131,7 +131,7 @@ public class Display extends Device implements Executor {
 	Callback eventCallback;
 	long eventProc, windowProc2, windowProc3, windowProc4, windowProc5, windowProc6;
 	long changeValueProc;
-	long snapshotDrawProc, keyPressReleaseProc, focusProc, windowActiveProc, enterMotionProc, leaveProc,
+	long keyPressReleaseProc, focusProc, windowActiveProc, enterMotionProc, leaveProc,
 		 scrollProc, resizeProc, layoutProc, activateProc, gesturePressReleaseProc, gestureCancelProc, rejectSelectionProc;
 	long menuItemsChangedProc, redrawTickProc;
 	/**
@@ -3695,7 +3695,7 @@ void initializeCallbacks () {
 		OS.swt_tree_view_snap_rows();
 
 		snapshotDraw = new Callback(this, "snapshotDrawProc", void.class, new Type[] {long.class, long.class}); //$NON-NLS-1$
-		snapshotDrawProc = snapshotDraw.getAddress();
+		OS.swt_fixed_set_snapshot_proc(snapshotDraw.getAddress());
 
 		keyPressReleaseCallback = new Callback(this, "keyPressReleaseProc", boolean.class, new Type[] {
 				long.class, int.class, int.class, int.class, long.class}); //$NON-NLS-1$
@@ -4832,9 +4832,9 @@ void releaseDisplay () {
 		rejectSelectionCallback = null;
 		rejectSelectionProc = 0;
 
+		OS.swt_fixed_set_snapshot_proc(0);
 		snapshotDraw.dispose();
 		snapshotDraw = null;
-		snapshotDrawProc = 0;
 	}
 
 	notifyCallback.dispose();

@@ -514,16 +514,9 @@ private void hookWidgetSignals(long focusHandle) {
 }
 
 private void hookPaintSignals() {
-	long paintHandle = paintHandle();
-
-	if (GTK.GTK4) {
-		long widgetClass = GTK.GTK_WIDGET_GET_CLASS(paintHandle());
-		GtkWidgetClass widgetClassStruct = new GtkWidgetClass();
-
-		OS.memmove(widgetClassStruct, widgetClass);
-		widgetClassStruct.snapshot = display.snapshotDrawProc;
-		OS.memmove(widgetClass, widgetClassStruct);
-	} else {
+	// On GTK4 SwtFixed calls Display#snapshotDrawProc
+	if (!GTK.GTK4) {
+		long paintHandle = paintHandle();
 		int paintMask = GDK.GDK_EXPOSURE_MASK;
 		GTK3.gtk_widget_add_events (paintHandle, paintMask);
 		OS.g_signal_connect_closure_by_id (paintHandle, display.signalIds [DRAW], 0, display.getClosure (EXPOSE_EVENT_INVERSE), false);

@@ -721,6 +721,7 @@ static void swt_fixed_set_property (GObject *object, guint prop_id, const GValue
 static void swt_fixed_measure (GtkWidget *widget, GtkOrientation  orientation, int for_size, int *minimum,
 		int *natural, int *minimum_baseline, int *natural_baseline);
 static void swt_fixed_size_allocate (GtkWidget *widget, int width, int height, int baseline);
+static void swt_fixed_snapshot (GtkWidget *widget, GtkSnapshot *snapshot);
 
 G_DEFINE_TYPE_WITH_CODE (SwtFixed, swt_fixed, GTK_TYPE_WIDGET,
 		G_IMPLEMENT_INTERFACE (GTK_TYPE_SCROLLABLE, NULL)
@@ -744,6 +745,7 @@ static void swt_fixed_class_init (SwtFixedClass *class) {
 	GtkWidgetClass* widget_class = (GtkWidgetClass*) class;
 	widget_class->measure = swt_fixed_measure;
 	widget_class->size_allocate = swt_fixed_size_allocate;
+	widget_class->snapshot = swt_fixed_snapshot;
 
 	signals[RESIZE] = g_signal_new(
 			"resize",
@@ -751,6 +753,31 @@ static void swt_fixed_class_init (SwtFixedClass *class) {
 			G_SIGNAL_RUN_LAST,
 			0, NULL, NULL, NULL,
 	        G_TYPE_NONE, 2, G_TYPE_INT, G_TYPE_INT);
+}
+
+/*
+ * Rounds what the current snapshot function draws to device pixels. At a fractional
+ * scale edges are antialiased otherwise, which leaves a faint line between adjacent
+ * areas. GTK resets the snap mode for every widget. Does nothing before GTK 4.24.
+ */
+static void snap_to_device_pixels (GtkSnapshot *snapshot) {
+	GTK_LOAD_FUNCTION(fp, gtk_snapshot_set_snap)
+	if (fp) ((void (*)(GtkSnapshot *, guint)) fp) (snapshot, 0x03030303 /* GSK_RECT_SNAP_ROUND */);
+}
+
+static void (*fixed_snapshot_proc) (GtkWidget *widget, GtkSnapshot *snapshot);
+
+void swt_fixed_set_snapshot_proc (void *proc) {
+	fixed_snapshot_proc = proc;
+}
+
+static void swt_fixed_snapshot (GtkWidget *widget, GtkSnapshot *snapshot) {
+	snap_to_device_pixels (snapshot);
+	if (fixed_snapshot_proc) {
+		fixed_snapshot_proc (widget, snapshot);
+	} else {
+		GTK_WIDGET_CLASS (swt_fixed_parent_class)->snapshot (widget, snapshot);
+	}
 }
 
 void swt_fixed_restack (SwtFixed *fixed, GtkWidget *widget, GtkWidget *sibling, gboolean above) {
@@ -2379,11 +2406,10 @@ GdkPaintable* swt_scaled_paintable_new (GdkTexture* texture, int width, int heig
 }
 
 static void (*tree_view_snapshot) (GtkWidget *widget, GtkSnapshot *snapshot);
-static void (*tree_view_set_snap) (GtkSnapshot *snapshot, guint snap);
 
 static void swt_tree_view_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
-	tree_view_set_snap (snapshot, 0x03030303 /* GSK_RECT_SNAP_ROUND */);
+	snap_to_device_pixels (snapshot);
 	tree_view_snapshot (widget, snapshot);
 }
 
@@ -2393,7 +2419,6 @@ void swt_tree_view_snap_rows (void)
 	/* [GTK4.24+] */
 	GTK_LOAD_FUNCTION(fp, gtk_snapshot_set_snap)
 	if (!fp) return;
-	tree_view_set_snap = fp;
 
 	/* The class is never unreferenced, this keeps the changed function in place. */
 	GtkWidgetClass *klass = g_type_class_ref (GTK_TYPE_TREE_VIEW);

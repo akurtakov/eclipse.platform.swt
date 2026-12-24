@@ -19,55 +19,6 @@
 #include "swt.h"
 #include "os_structs.h"
 
-#ifndef NO_GObjectClass
-typedef struct GObjectClass_FID_CACHE {
-	int cached;
-	jclass clazz;
-	jfieldID constructor, set_property, get_property, dispose, finalize, dispatch_properties_changed, notify;
-} GObjectClass_FID_CACHE;
-
-GObjectClass_FID_CACHE GObjectClassFc;
-
-void cacheGObjectClassFields(JNIEnv *env, jobject lpObject)
-{
-	if (GObjectClassFc.cached) return;
-	GObjectClassFc.clazz = (*env)->GetObjectClass(env, lpObject);
-	GObjectClassFc.constructor = (*env)->GetFieldID(env, GObjectClassFc.clazz, "constructor", "J");
-	GObjectClassFc.set_property = (*env)->GetFieldID(env, GObjectClassFc.clazz, "set_property", "J");
-	GObjectClassFc.get_property = (*env)->GetFieldID(env, GObjectClassFc.clazz, "get_property", "J");
-	GObjectClassFc.dispose = (*env)->GetFieldID(env, GObjectClassFc.clazz, "dispose", "J");
-	GObjectClassFc.finalize = (*env)->GetFieldID(env, GObjectClassFc.clazz, "finalize", "J");
-	GObjectClassFc.dispatch_properties_changed = (*env)->GetFieldID(env, GObjectClassFc.clazz, "dispatch_properties_changed", "J");
-	GObjectClassFc.notify = (*env)->GetFieldID(env, GObjectClassFc.clazz, "notify", "J");
-	GObjectClassFc.cached = 1;
-}
-
-GObjectClass *getGObjectClassFields(JNIEnv *env, jobject lpObject, GObjectClass *lpStruct)
-{
-	if (!GObjectClassFc.cached) cacheGObjectClassFields(env, lpObject);
-	lpStruct->constructor = (GObject *(*)())(*env)->GetLongField(env, lpObject, GObjectClassFc.constructor);
-	lpStruct->set_property = (void (*)())(*env)->GetLongField(env, lpObject, GObjectClassFc.set_property);
-	lpStruct->get_property = (void (*)())(*env)->GetLongField(env, lpObject, GObjectClassFc.get_property);
-	lpStruct->dispose = (void (*)())(*env)->GetLongField(env, lpObject, GObjectClassFc.dispose);
-	lpStruct->finalize = (void (*)())(*env)->GetLongField(env, lpObject, GObjectClassFc.finalize);
-	lpStruct->dispatch_properties_changed = (void (*)())(*env)->GetLongField(env, lpObject, GObjectClassFc.dispatch_properties_changed);
-	lpStruct->notify = (void (*)())(*env)->GetLongField(env, lpObject, GObjectClassFc.notify);
-	return lpStruct;
-}
-
-void setGObjectClassFields(JNIEnv *env, jobject lpObject, GObjectClass *lpStruct)
-{
-	if (!GObjectClassFc.cached) cacheGObjectClassFields(env, lpObject);
-	(*env)->SetLongField(env, lpObject, GObjectClassFc.constructor, (jlong)lpStruct->constructor);
-	(*env)->SetLongField(env, lpObject, GObjectClassFc.set_property, (jlong)lpStruct->set_property);
-	(*env)->SetLongField(env, lpObject, GObjectClassFc.get_property, (jlong)lpStruct->get_property);
-	(*env)->SetLongField(env, lpObject, GObjectClassFc.dispose, (jlong)lpStruct->dispose);
-	(*env)->SetLongField(env, lpObject, GObjectClassFc.finalize, (jlong)lpStruct->finalize);
-	(*env)->SetLongField(env, lpObject, GObjectClassFc.dispatch_properties_changed, (jlong)lpStruct->dispatch_properties_changed);
-	(*env)->SetLongField(env, lpObject, GObjectClassFc.notify, (jlong)lpStruct->notify);
-}
-#endif
-
 #ifndef NO_GTypeInfo
 typedef struct GTypeInfo_FID_CACHE {
 	int cached;
@@ -399,50 +350,6 @@ void setGtkRequisitionFields(JNIEnv *env, jobject lpObject, GtkRequisition *lpSt
 	if (!GtkRequisitionFc.cached) cacheGtkRequisitionFields(env, lpObject);
 	(*env)->SetIntField(env, lpObject, GtkRequisitionFc.width, (jint)lpStruct->width);
 	(*env)->SetIntField(env, lpObject, GtkRequisitionFc.height, (jint)lpStruct->height);
-}
-#endif
-
-#ifndef NO_GtkWidgetClass
-typedef struct GtkWidgetClass_FID_CACHE {
-	int cached;
-	jclass clazz;
-	jfieldID map, size_allocate, snapshot;
-} GtkWidgetClass_FID_CACHE;
-
-GtkWidgetClass_FID_CACHE GtkWidgetClassFc;
-
-void cacheGtkWidgetClassFields(JNIEnv *env, jobject lpObject)
-{
-	if (GtkWidgetClassFc.cached) return;
-	cacheGObjectClassFields(env, lpObject);
-	GtkWidgetClassFc.clazz = (*env)->GetObjectClass(env, lpObject);
-	GtkWidgetClassFc.map = (*env)->GetFieldID(env, GtkWidgetClassFc.clazz, "map", "J");
-	GtkWidgetClassFc.size_allocate = (*env)->GetFieldID(env, GtkWidgetClassFc.clazz, "size_allocate", "J");
-	GtkWidgetClassFc.snapshot = (*env)->GetFieldID(env, GtkWidgetClassFc.clazz, "snapshot", "J");
-	GtkWidgetClassFc.cached = 1;
-}
-
-GtkWidgetClass *getGtkWidgetClassFields(JNIEnv *env, jobject lpObject, GtkWidgetClass *lpStruct)
-{
-	if (!GtkWidgetClassFc.cached) cacheGtkWidgetClassFields(env, lpObject);
-	getGObjectClassFields(env, lpObject, (GObjectClass *)lpStruct);
-	lpStruct->map = (void(*)())(*env)->GetLongField(env, lpObject, GtkWidgetClassFc.map);
-	lpStruct->size_allocate = (void(*)())(*env)->GetLongField(env, lpObject, GtkWidgetClassFc.size_allocate);
-#ifdef GTK4
-	lpStruct->snapshot = (void(*)())(*env)->GetLongField(env, lpObject, GtkWidgetClassFc.snapshot);
-#endif
-	return lpStruct;
-}
-
-void setGtkWidgetClassFields(JNIEnv *env, jobject lpObject, GtkWidgetClass *lpStruct)
-{
-	if (!GtkWidgetClassFc.cached) cacheGtkWidgetClassFields(env, lpObject);
-	setGObjectClassFields(env, lpObject, (GObjectClass *)lpStruct);
-	(*env)->SetLongField(env, lpObject, GtkWidgetClassFc.map, (jlong)lpStruct->map);
-	(*env)->SetLongField(env, lpObject, GtkWidgetClassFc.size_allocate, (jlong)lpStruct->size_allocate);
-#ifdef GTK4
-	(*env)->SetLongField(env, lpObject, GtkWidgetClassFc.snapshot, (jlong)lpStruct->snapshot);
-#endif
 }
 #endif
 

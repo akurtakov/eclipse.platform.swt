@@ -14053,16 +14053,6 @@ JNIEXPORT void JNICALL OS_NATIVE(memmove__JLorg_eclipse_swt_internal_gtk_GtkCell
 }
 #endif
 
-#ifndef NO_memmove__JLorg_eclipse_swt_internal_gtk_GtkWidgetClass_2
-JNIEXPORT void JNICALL OS_NATIVE(memmove__JLorg_eclipse_swt_internal_gtk_GtkWidgetClass_2)
-	(JNIEnv *env, jclass that, jlong arg0, jobject arg1)
-{
-	OS_NATIVE_ENTER(env, that, memmove__JLorg_eclipse_swt_internal_gtk_GtkWidgetClass_2_FUNC);
-	if (arg1) getGtkWidgetClassFields(env, arg1, (GtkWidgetClass *)arg0);
-	OS_NATIVE_EXIT(env, that, memmove__JLorg_eclipse_swt_internal_gtk_GtkWidgetClass_2_FUNC);
-}
-#endif
-
 #ifndef NO_memmove__JLorg_eclipse_swt_internal_gtk_PangoAttribute_2J
 JNIEXPORT void JNICALL OS_NATIVE(memmove__JLorg_eclipse_swt_internal_gtk_PangoAttribute_2J)
 	(JNIEnv *env, jclass that, jlong arg0, jobject arg1, jlong arg2)
@@ -14152,16 +14142,6 @@ JNIEXPORT void JNICALL OS_NATIVE(memmove__Lorg_eclipse_swt_internal_gtk_GtkCellR
 	OS_NATIVE_ENTER(env, that, memmove__Lorg_eclipse_swt_internal_gtk_GtkCellRendererClass_2J_FUNC);
 	if (arg0) setGtkCellRendererClassFields(env, arg0, (GtkCellRendererClass *)arg1);
 	OS_NATIVE_EXIT(env, that, memmove__Lorg_eclipse_swt_internal_gtk_GtkCellRendererClass_2J_FUNC);
-}
-#endif
-
-#ifndef NO_memmove__Lorg_eclipse_swt_internal_gtk_GtkWidgetClass_2J
-JNIEXPORT void JNICALL OS_NATIVE(memmove__Lorg_eclipse_swt_internal_gtk_GtkWidgetClass_2J)
-	(JNIEnv *env, jclass that, jobject arg0, jlong arg1)
-{
-	OS_NATIVE_ENTER(env, that, memmove__Lorg_eclipse_swt_internal_gtk_GtkWidgetClass_2J_FUNC);
-	if (arg0) setGtkWidgetClassFields(env, arg0, (GtkWidgetClass *)arg1);
-	OS_NATIVE_EXIT(env, that, memmove__Lorg_eclipse_swt_internal_gtk_GtkWidgetClass_2J_FUNC);
 }
 #endif
 
@@ -15607,6 +15587,16 @@ JNIEXPORT void JNICALL OS_NATIVE(swt_1fixed_1restack)
 	OS_NATIVE_ENTER(env, that, swt_1fixed_1restack_FUNC);
 	swt_fixed_restack((SwtFixed*)arg0, (GtkWidget*)arg1, (GtkWidget*)arg2, arg3);
 	OS_NATIVE_EXIT(env, that, swt_1fixed_1restack_FUNC);
+}
+#endif
+
+#ifndef NO_swt_1fixed_1set_1snapshot_1proc
+JNIEXPORT void JNICALL OS_NATIVE(swt_1fixed_1set_1snapshot_1proc)
+	(JNIEnv *env, jclass that, jlong arg0)
+{
+	OS_NATIVE_ENTER(env, that, swt_1fixed_1set_1snapshot_1proc_FUNC);
+	swt_fixed_set_snapshot_proc((void *)arg0);
+	OS_NATIVE_EXIT(env, that, swt_1fixed_1set_1snapshot_1proc_FUNC);
 }
 #endif
 
