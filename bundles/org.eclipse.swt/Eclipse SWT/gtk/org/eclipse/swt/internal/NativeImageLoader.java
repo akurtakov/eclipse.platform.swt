@@ -268,6 +268,15 @@ public class NativeImageLoader {
 		return imgData;
 	}
 
+	/**
+	 * @return the GtkSvg based rasterizer on GTK 4.24 and newer, used when no
+	 *         {@link SVGRasterizer} service is registered, otherwise
+	 *         <code>null</code>
+	 */
+	public static SVGRasterizer svgRasterizer() {
+		return GtkSVGRasterizer.isAvailable() ? new GtkSVGRasterizer() : null;
+	}
+
 	// --- saving ---
 
 	public static void save(OutputStream stream, int format, ImageLoader imageLoader) {

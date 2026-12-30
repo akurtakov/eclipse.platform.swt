@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2025, 2025 Hannes Wellmann and others.
+ * Copyright (c) 2025, 2026 Hannes Wellmann and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -32,5 +32,13 @@ public class NativeImageLoader {
 
 	public static void save(OutputStream stream, int format, ImageLoader imageLoader) {
 		FileFormat.save(stream, format, imageLoader);
+	}
+
+	/**
+	 * @return the SVG rasterizer of the platform, used when no
+	 *         {@link SVGRasterizer} service is registered, or <code>null</code>
+	 */
+	public static SVGRasterizer svgRasterizer() {
+		return null;
 	}
 }
