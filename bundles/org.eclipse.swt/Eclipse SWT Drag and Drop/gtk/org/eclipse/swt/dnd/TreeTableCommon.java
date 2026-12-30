@@ -21,6 +21,18 @@ import org.eclipse.swt.internal.gtk.*;
 import org.eclipse.swt.widgets.*;
 
 class TreeTableCommon {
+	/** Converts from display coordinates to those of the rows, which GtkTreeView counts from. */
+	static Point toRows(Composite control, int x, int y) {
+		Point point = control.toControl(x, y);
+		if (GTK.GTK4) {
+			int[] originX = new int[1], originY = new int[1];
+			GTK.gtk_tree_view_convert_bin_window_to_widget_coords(control.handle, 0, 0, originX, originY);
+			point.x -= originX[0];
+			point.y -= originY[0];
+		}
+		return point;
+	}
+
 	static Image getDragSourceImage(Control control) {
 		if (GTK.GTK4) return TreeViewDragImage.create(control);
 		Image dragSourceImage;

@@ -13,14 +13,34 @@
  *******************************************************************************/
 package org.eclipse.swt.widgets;
 
+import org.eclipse.swt.graphics.*;
 import org.eclipse.swt.internal.gtk.*;
 
 /**
- * Cell renderer lookups shared by the GtkTreeView based Table, Tree and List.
+ * Cell renderer and cell position lookups shared by the GtkTreeView based Table, Tree and List.
  */
 final class CellRenderers {
 
 private CellRenderers () {
+}
+
+/**
+ * Returns the position of the origin of the rows, which GtkTreeView counts from, in the
+ * coordinates of the control. On GTK4 these start at the header and do not scroll. On
+ * GTK3 the control uses the window of the rows, so both are the same.
+ */
+static Point getRowsOrigin (long treeView) {
+	if (!GTK.GTK4) return new Point (0, 0);
+	int [] x = new int [1], y = new int [1];
+	GTK.gtk_tree_view_convert_bin_window_to_widget_coords (treeView, 0, 0, x, y);
+	return new Point (x [0], y [0]);
+}
+
+/** Gets the area of a cell in the coordinates of the control. */
+static void getCellArea (long treeView, long path, long column, GdkRectangle rect) {
+	GTK.gtk_tree_view_get_cell_area (treeView, path, column, rect);
+	/* GTK has already applied the horizontal scroll position */
+	rect.y += getRowsOrigin (treeView).y;
 }
 
 static long getPixbufRenderer (long column) {

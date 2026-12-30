@@ -18,12 +18,14 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -320,6 +322,75 @@ public void test_getHeaderHeight() {
 	assertTrue(table.getHeaderHeight() > 0);
 	table.setHeaderVisible(false);
 	assertEquals(0, table.getHeaderHeight());
+}
+
+@Test
+public void test_PaintItemClippingWithHeader() throws InterruptedException {
+	table.setHeaderVisible(true);
+	new TableColumn(table, SWT.NONE).setWidth(100);
+	TableItem item = new TableItem(table, SWT.NONE);
+	item.setText("Item");
+	Rectangle[] clipping = new Rectangle[1];
+	table.addListener(SWT.PaintItem, e -> clipping[0] = e.gc.getClipping());
+	table.setBounds(0, 0, 200, 200);
+	SwtTestUtil.openShell(shell);
+	SwtTestUtil.processEvents(2000, () -> clipping[0] != null);
+	assertNotNull(clipping[0]);
+	assertTrue(clipping[0].intersects(item.getTextBounds(0)), clipping[0] + " " + item.getTextBounds(0));
+}
+
+@Test
+public void test_PaintItemPositionWhenScrolled() throws InterruptedException {
+	table.setHeaderVisible(true);
+	TableColumn[] columns = {new TableColumn(table, SWT.NONE), new TableColumn(table, SWT.NONE)};
+	for (TableColumn column : columns) column.setWidth(120);
+	TableItem item = new TableItem(table, SWT.NONE);
+	item.setText(new String[] {"Item", "Text"});
+	// Position of the event relative to the text, and the clipping, by column
+	Point[] offsets = new Point[2];
+	Rectangle[] clippings = new Rectangle[2];
+	table.addListener(SWT.PaintItem, e -> {
+		Rectangle text = item.getTextBounds(e.index);
+		offsets[e.index] = new Point(e.x - text.x, e.y - text.y);
+		clippings[e.index] = e.gc.getClipping();
+	});
+	table.setBounds(0, 0, 200, 200);
+	SwtTestUtil.openShell(shell);
+	SwtTestUtil.processEvents(2000, () -> offsets[0] != null && offsets[1] != null);
+	Point[] expected = offsets.clone();
+
+	table.showColumn(columns[1]);
+	SwtTestUtil.processEvents(2000, () -> table.getHorizontalBar().getSelection() > 0);
+	assertTrue(table.getHorizontalBar().getSelection() > 0, "Not scrolled");
+	Arrays.fill(offsets, null);
+	table.redraw();
+	SwtTestUtil.processEvents(2000, () -> offsets[0] != null && offsets[1] != null);
+	assertArrayEquals(expected, offsets);
+	for (int i = 0; i < 2; i++) {
+		assertTrue(clippings[i].intersects(item.getTextBounds(i)), clippings[i] + " " + item.getTextBounds(i));
+	}
+}
+
+@Test
+public void test_getItemInItemBoundsWithHeader() {
+	table.setHeaderVisible(true);
+	TableColumn column = new TableColumn(table, SWT.NONE);
+	column.setText("Column");
+	column.setWidth(100);
+	for (int i = 0; i < 4; i++) {
+		new TableItem(table, SWT.NONE).setText("Item " + i);
+	}
+	table.setBounds(0, 0, 200, 200);
+	SwtTestUtil.openShell(shell);
+	SwtTestUtil.processEvents();
+	for (TableItem item : table.getItems()) {
+		Rectangle bounds = item.getBounds();
+		int x = bounds.x + bounds.width / 2;
+		assertSame(item, table.getItem(new Point(x, bounds.y + bounds.height / 2)));
+		for (Rectangle cell : new Rectangle[] {item.getBounds(0), item.getTextBounds(0), item.getImageBounds(0)}) {
+			assertEquals(bounds.y, cell.y, 2, "origin of " + cell);
+		}
+	}
 }
 
 @Test
