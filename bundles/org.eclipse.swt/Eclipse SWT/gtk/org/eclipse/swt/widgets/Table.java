@@ -1165,7 +1165,8 @@ boolean dragDetect (int x, int y, boolean filter, boolean dragOnTimeout, boolean
 	if (OS.isX11()) {
 		if (filter) {
 			long [] path = new long [1];
-			if (GTK.gtk_tree_view_get_path_at_pos (handle, x, y, path, null, null, null)) {
+			Point origin = CellRenderers.getRowsOrigin (handle);
+			if (GTK.gtk_tree_view_get_path_at_pos (handle, x - origin.x, y - origin.y, path, null, null, null)) {
 				if (path [0] != 0) {
 					long selection = GTK.gtk_tree_view_get_selection (handle);
 					if (GTK.gtk_tree_selection_path_is_selected (selection, path [0])) selected = true;
@@ -1231,9 +1232,7 @@ Rectangle getClientAreaInPixels() {
 
 	Rectangle rect;
 	if (GTK.GTK4) {
-		int[] headerHeight = new int[1], headerWidth = new int[1];
-		GTK.gtk_tree_view_convert_bin_window_to_widget_coords(handle, 0, 0, headerWidth, headerHeight);
-		rect = new Rectangle(headerWidth[0], headerHeight[0], width, height);
+		rect = new Rectangle(0, CellRenderers.getRowsOrigin(handle).y, width, height);
 	} else {
 		GTK.gtk_widget_realize(handle);
 		long fixedWindow = gtk_widget_get_window(fixedHandle);
@@ -1625,16 +1624,9 @@ public TableItem getItem (Point point) {
 	if (point == null) error (SWT.ERROR_NULL_ARGUMENT);
 	long [] path = new long [1];
 	GTK.gtk_widget_realize (handle);
-	int y = point.y;
-	/*
-	 * On GTK4 the header is included in the entire widget's surface, so we must subtract
-	 * its size from the y-coordinate. This does not apply on GTK3 as the header and
-	 * "main-widget" have separate GdkWindows.
-	 */
-	if (getHeaderVisible() && GTK.GTK4) {
-		y -= getHeaderHeight();
-	}
-	if (!GTK.gtk_tree_view_get_path_at_pos (handle, point.x, y, path, null, null, null)) return null;
+	int x = (style & SWT.MIRRORED) != 0 && GTK.GTK4 ? getClientWidth () - point.x : point.x;
+	Point origin = CellRenderers.getRowsOrigin (handle);
+	if (!GTK.gtk_tree_view_get_path_at_pos (handle, x - origin.x, point.y - origin.y, path, null, null, null)) return null;
 	if (path [0] == 0) return null;
 	long indices = GTK.gtk_tree_path_get_indices (path [0]);
 	TableItem item = null;
@@ -3040,6 +3032,8 @@ void rendererRender (long cell, long cr, long snapshot, long widget, long backgr
 	GdkRectangle rendererRect = new GdkRectangle ();
 	GdkRectangle columnRect = new GdkRectangle ();
 	int y_offset;
+	/* Position of the item bounds relative to the drawing on GTK4, 0,0 on GTK3 */
+	Point origin = new Point (0, 0);
 	{
 		/*
 		 * SWT creates multiple renderers (kind of sub-columns) per column.
@@ -3060,6 +3054,13 @@ void rendererRender (long cell, long cr, long snapshot, long widget, long backgr
 
 		y_offset = columnRect.y - rendererRect.y;
 		columnRect.y -= y_offset;
+
+		if (GTK.GTK4) {
+			origin = CellRenderers.getRowsOrigin (handle);
+			if ((style & SWT.MIRRORED) != 0) origin.x = 0;
+			origin.y += y_offset;
+			y_offset = 0;
+		}
 	}
 
 	if (item != null) {
@@ -3114,6 +3115,8 @@ void rendererRender (long cell, long cr, long snapshot, long widget, long backgr
 					Control control = findBackgroundControl ();
 					if (control == null) control = this;
 				}
+				// Must be done before the GC reads the coordinate system and the clipping
+				if (GTK.GTK4) Cairo.cairo_translate (cr, -origin.x, -origin.y);
 				GC gc = getGC(cr);
 				if ((drawState & SWT.SELECTED) != 0) {
 					gc.setBackground (display.getSystemColor (SWT.COLOR_LIST_SELECTION));
@@ -3124,7 +3127,7 @@ void rendererRender (long cell, long cr, long snapshot, long widget, long backgr
 				}
 				gc.setFont (item.getFont (columnIndex));
 				if ((style & SWT.MIRRORED) != 0) rect.x = getClientWidth () - rect.width - rect.x;
-				gc.setClipping(rect.x, rect.y, rect.width, rect.height);
+				gc.setClipping(rect.x + origin.x, rect.y + origin.y, rect.width, rect.height);
 
 				// SWT.PaintItem/SWT.EraseItem often expect that event.y matches
 				// what 'event.item.getBounds()' returns. The workaround is to
@@ -3133,7 +3136,8 @@ void rendererRender (long cell, long cr, long snapshot, long widget, long backgr
 				try {
 					Rectangle eventRect = new Rectangle (rect.x, rect.y, rect.width, rect.height);
 
-					eventRect.y += y_offset;
+					eventRect.x += origin.x;
+					eventRect.y += origin.y + y_offset;
 					Cairo.cairo_translate (cr, 0, -y_offset);
 
 					event.item = item;
@@ -3144,6 +3148,7 @@ void rendererRender (long cell, long cr, long snapshot, long widget, long backgr
 					sendEvent (SWT.EraseItem, event);
 				} finally {
 					Cairo.cairo_translate (cr, 0, y_offset);
+					if (GTK.GTK4) Cairo.cairo_translate (cr, origin.x, origin.y);
 				}
 
 				drawForegroundRGBA = null;
@@ -3218,6 +3223,8 @@ void rendererRender (long cell, long cr, long snapshot, long widget, long backgr
 				}
 				contentX [0] -= imageWidth;
 				contentWidth [0] += imageWidth;
+				// Must be done before the GC reads the coordinate system and the clipping
+				if (GTK.GTK4) Cairo.cairo_translate (cr, -origin.x, -origin.y);
 				GC gc = getGC(cr);
 				if ((drawState & SWT.SELECTED) != 0) {
 					Color background, foreground;
@@ -3243,7 +3250,7 @@ void rendererRender (long cell, long cr, long snapshot, long widget, long backgr
 				gc.setFont (item.getFont (columnIndex));
 				if ((style & SWT.MIRRORED) != 0) rect.x = getClientWidth () - rect.width - rect.x;
 
-				gc.setClipping(rect.x, rect.y, rect.width, rect.height);
+				gc.setClipping(rect.x + origin.x, rect.y + origin.y, rect.width, rect.height);
 
 				// SWT.PaintItem/SWT.EraseItem often expect that event.y matches
 				// what 'event.item.getBounds()' returns. The workaround is to
@@ -3252,7 +3259,8 @@ void rendererRender (long cell, long cr, long snapshot, long widget, long backgr
 				try {
 					Rectangle eventRect = new Rectangle (rect.x + contentX [0], rect.y, contentWidth [0], rect.height);
 
-					eventRect.y += y_offset;
+					eventRect.x += origin.x;
+					eventRect.y += origin.y + y_offset;
 					Cairo.cairo_translate (cr, 0, -y_offset);
 
 					event.item = item;
@@ -3263,6 +3271,7 @@ void rendererRender (long cell, long cr, long snapshot, long widget, long backgr
 					sendEvent (SWT.PaintItem, event);
 				} finally {
 					Cairo.cairo_translate (cr, 0, y_offset);
+					if (GTK.GTK4) Cairo.cairo_translate (cr, origin.x, origin.y);
 				}
 
 				gc.dispose();

@@ -413,7 +413,7 @@ public Rectangle getBounds (int index) {
 	long path = GTK.gtk_tree_model_get_path (parent.modelHandle, handle);
 	GTK.gtk_widget_realize (parentHandle);
 	GdkRectangle rect = new GdkRectangle ();
-	GTK.gtk_tree_view_get_cell_area (parentHandle, path, column, rect);
+	CellRenderers.getCellArea (parentHandle, path, column, rect);
 	if ((parent.getStyle () & SWT.MIRRORED) != 0) rect.x = parent.getClientWidth () - rect.width - rect.x;
 
 	GTK.gtk_tree_path_free (path);
@@ -460,7 +460,7 @@ public Rectangle getBounds () {
 	GTK.gtk_tree_view_column_cell_set_cell_data (column, parent.modelHandle, handle, isExpander, isExpanded);
 
 	GdkRectangle rect = new GdkRectangle ();
-	GTK.gtk_tree_view_get_cell_area (parentHandle, path, column, rect);
+	CellRenderers.getCellArea (parentHandle, path, column, rect);
 	if ((parent.getStyle () & SWT.MIRRORED) != 0) rect.x = parent.getClientWidth () - rect.width - rect.x;
 	int right = rect.x + rect.width;
 
@@ -686,7 +686,7 @@ public Rectangle getImageBounds (int index) {
 	GdkRectangle rect = new GdkRectangle ();
 	long path = GTK.gtk_tree_model_get_path (parent.modelHandle, handle);
 	GTK.gtk_widget_realize (parentHandle);
-	GTK.gtk_tree_view_get_cell_area (parentHandle, path, column, rect);
+	CellRenderers.getCellArea (parentHandle, path, column, rect);
 	if ((parent.getStyle () & SWT.MIRRORED) != 0) rect.x = parent.getClientWidth () - rect.width - rect.x;
 	GTK.gtk_tree_path_free (path);
 	/*
@@ -717,14 +717,6 @@ public Rectangle getImageBounds (int index) {
 	rect.width = w [0];
 	int width = GTK.gtk_tree_view_column_get_visible (column) ? rect.width : 0;
 	Rectangle r = new Rectangle (rect.x, rect.y, width, rect.height + 1);
-	/*
-	 * On GTK4 the header is included in the entire widget's surface, so we must subtract
-	 * its size from the y-coordinate. This does not apply on GTK3 as the header and
-	 * "main-widget" have separate GdkWindows.
-	 */
-	if (parent!= null && parent.getHeaderVisible () && GTK.GTK4) {
-		r.y += parent.getHeaderHeight();
-	}
 	return r;
 }
 
@@ -922,7 +914,7 @@ public Rectangle getTextBounds (int index) {
 	GTK.gtk_tree_view_column_cell_set_cell_data (column, parent.modelHandle, handle, isExpander, isExpanded);
 
 	GdkRectangle rect = new GdkRectangle ();
-	GTK.gtk_tree_view_get_cell_area (parentHandle, path, column, rect);
+	CellRenderers.getCellArea (parentHandle, path, column, rect);
 	if ((parent.getStyle () & SWT.MIRRORED) != 0) rect.x = parent.getClientWidth () - rect.width - rect.x;
 	int right = rect.x + rect.width;
 

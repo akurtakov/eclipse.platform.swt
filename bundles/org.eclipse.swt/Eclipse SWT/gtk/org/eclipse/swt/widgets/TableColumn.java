@@ -476,7 +476,10 @@ public void pack () {
 		}
 		for (int i=0; i<parent.items.length; i++) {
 			TableItem item = parent.items [i];
-			if (itemBounds == null && item != null) itemBounds = item.getBounds();
+			if (itemBounds == null && item != null) {
+				itemBounds = item.getBounds();
+				itemBounds.y -= CellRenderers.getRowsOrigin (parent.handle).y;
+			}
 			boolean isVisible = false;
 			if (!calcWidth && itemBounds != null) {
 				int itemTopBound = itemBounds.y + itemBounds.height * i + i;

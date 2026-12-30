@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -189,6 +190,78 @@ public void test_getHeaderHeight() {
 	assertTrue(tree.getHeaderHeight() > 0);
 	tree.setHeaderVisible(false);
 	assertEquals(0, tree.getHeaderHeight());
+}
+
+@Test
+public void test_PaintItemClippingWithHeader() throws InterruptedException {
+	tree.setHeaderVisible(true);
+	new TreeColumn(tree, SWT.NONE).setWidth(100);
+	TreeItem item = new TreeItem(tree, SWT.NONE);
+	item.setText("Item");
+	Rectangle[] clipping = new Rectangle[1];
+	tree.addListener(SWT.PaintItem, e -> clipping[0] = e.gc.getClipping());
+	tree.setBounds(0, 0, 200, 200);
+	SwtTestUtil.openShell(shell);
+	SwtTestUtil.processEvents(2000, () -> clipping[0] != null);
+	assertNotNull(clipping[0]);
+	assertTrue(clipping[0].intersects(item.getTextBounds(0)), clipping[0] + " " + item.getTextBounds(0));
+}
+
+@Test
+public void test_PaintItemPositionWhenScrolled() throws InterruptedException {
+	tree.setHeaderVisible(true);
+	TreeColumn[] columns = {new TreeColumn(tree, SWT.NONE), new TreeColumn(tree, SWT.NONE)};
+	for (TreeColumn column : columns) column.setWidth(120);
+	TreeItem parent = new TreeItem(tree, SWT.NONE);
+	TreeItem item = new TreeItem(parent, SWT.NONE);
+	item.setText(new String[] {"Item", "Text"});
+	parent.setExpanded(true);
+	// Position of the event relative to the text, and the clipping, by column
+	Point[] offsets = new Point[2];
+	Rectangle[] clippings = new Rectangle[2];
+	tree.addListener(SWT.PaintItem, e -> {
+		if (e.item != item) return;
+		Rectangle text = item.getTextBounds(e.index);
+		offsets[e.index] = new Point(e.x - text.x, e.y - text.y);
+		clippings[e.index] = e.gc.getClipping();
+	});
+	tree.setBounds(0, 0, 200, 200);
+	SwtTestUtil.openShell(shell);
+	SwtTestUtil.processEvents(2000, () -> offsets[0] != null && offsets[1] != null);
+	Point[] expected = offsets.clone();
+
+	tree.showColumn(columns[1]);
+	SwtTestUtil.processEvents(2000, () -> tree.getHorizontalBar().getSelection() > 0);
+	assertTrue(tree.getHorizontalBar().getSelection() > 0, "Not scrolled");
+	Arrays.fill(offsets, null);
+	tree.redraw();
+	SwtTestUtil.processEvents(2000, () -> offsets[0] != null && offsets[1] != null);
+	assertArrayEquals(expected, offsets);
+	for (int i = 0; i < 2; i++) {
+		assertTrue(clippings[i].intersects(item.getTextBounds(i)), clippings[i] + " " + item.getTextBounds(i));
+	}
+}
+
+@Test
+public void test_getItemInItemBoundsWithHeader() {
+	tree.setHeaderVisible(true);
+	TreeColumn column = new TreeColumn(tree, SWT.NONE);
+	column.setText("Column");
+	column.setWidth(100);
+	for (int i = 0; i < 4; i++) {
+		new TreeItem(tree, SWT.NONE).setText("Item " + i);
+	}
+	tree.setBounds(0, 0, 200, 200);
+	SwtTestUtil.openShell(shell);
+	SwtTestUtil.processEvents();
+	for (TreeItem item : tree.getItems()) {
+		Rectangle bounds = item.getBounds();
+		int x = bounds.x + bounds.width / 2;
+		assertSame(item, tree.getItem(new Point(x, bounds.y + bounds.height / 2)));
+		for (Rectangle cell : new Rectangle[] {item.getBounds(0), item.getTextBounds(0), item.getImageBounds(0)}) {
+			assertEquals(bounds.y, cell.y, 2, "origin of " + cell);
+		}
+	}
 }
 
 @Test

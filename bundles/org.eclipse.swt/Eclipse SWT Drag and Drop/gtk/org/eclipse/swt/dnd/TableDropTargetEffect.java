@@ -135,7 +135,7 @@ public class TableDropTargetEffect extends DropTargetEffect {
 		Table table = (Table) control;
 		long handle = table.handle;
 		int effect = checkEffect(event.feedback);
-		Point coordinates = table.toControl(event.x, event.y);
+		Point coordinates = TreeTableCommon.toRows(table, event.x, event.y);
 		long [] path = new long [1];
 		GTK.gtk_tree_view_get_path_at_pos (handle, coordinates.x, coordinates.y, path, null, null, null);
 		int index = -1;
